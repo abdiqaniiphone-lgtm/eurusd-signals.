@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1420">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="EUR/USD Signals">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>EUR/USD Signals</title>
+<style>
+:root{--bg:#f6f8fc;--card:#fff;--ink:#1c1a16;--mute:#6f6a5e;--line:#dce3f0;--gold:#1d5fd1;--on:#fff;--buy:#1a7f4b;--sell:#c0392b;--none:#6f6a5e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1420;--card:#161d2c;--ink:#f1ece0;--mute:#a39c8a;--line:#2a3550;--gold:#6aa6ff;--on:#0e1420;--buy:#4cc38a;--sell:#ff7b6b;--none:#a39c8a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1420;--card:#161d2c;--ink:#f1ece0;--mute:#a39c8a;--line:#2a3550;--gold:#6aa6ff;--on:#0e1420;--buy:#4cc38a;--sell:#ff7b6b;--none:#a39c8a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;height:100%}
+header{padding:14px 16px 8px;display:flex;justify-content:space-between;align-items:baseline;max-width:640px;width:100%;margin:0 auto}
+h1{font:600 22px Georgia,serif;margin:0}h1 span{color:var(--gold)}
+.pill{font-size:12px;color:var(--mute)}
+#view{flex:1;overflow-y:auto;padding:0 14px 16px;max-width:640px;width:100%;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--gold);margin:0 0 10px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+label{display:block;font-size:12px;color:var(--mute);margin-bottom:3px}
+input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;min-height:42px}
+.btn{background:var(--gold);color:var(--on);border:0;border-radius:12px;padding:14px;font:700 16px inherit;width:100%;cursor:pointer}
+.btn.alt{background:transparent;color:var(--gold);border:1px solid var(--gold);margin-top:8px}
+.sig{font:700 38px/1 Georgia,serif;margin:0 0 6px}
+.BUY{color:var(--buy)}.SELL{color:var(--sell)}.NO{color:var(--none)}
+.badge{font:700 14px system-ui;border:1px solid var(--gold);color:var(--gold);border-radius:99px;padding:2px 10px;margin-left:8px;vertical-align:middle}
+table{width:100%;border-collapse:collapse}
+td{padding:6px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+ul{margin:6px 0 0;padding-left:18px}li{margin-bottom:3px}
+.small{font-size:12px;color:var(--mute)}
+.warn{border-color:var(--sell);color:var(--sell);font-weight:600}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--bg);border-radius:10px;padding:10px}
+.stat b{display:block;font:700 22px Georgia,serif}
+.j{display:flex;flex-direction:column;gap:8px}
+.jr{display:flex;gap:6px;flex-wrap:wrap}
+.jr button{flex:1;min-width:60px;padding:8px 4px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 13px inherit;cursor:pointer}
+nav{display:flex;border-top:1px solid var(--line);background:var(--card);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;padding:12px 0 10px;border:0;background:none;color:var(--mute);font:600 12px inherit;cursor:pointer}
+nav button.on{color:var(--gold)}
+nav button span{display:block;font-size:20px;line-height:1.1}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<header><h1>EUR/USD <span>Signals</span></h1><div class="pill" id="pill">EUR/USD</div></header>
+<div id="view"></div>
+<nav id="nav">
+<button data-t="sig" class="on"><span>◎</span>Signal</button>
+<button data-t="jour"><span>☰</span>Journal</button>
+<button data-t="stat"><span>▲</span>Stats</button>
+</nav>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n).toFixed(2);const fp=n=>Number(n).toFixed(5);const PIP=0.0001;
+const DEF={htf:'bear',ema:'below',sup:1.0745,res:1.0890,px:1.0785,atr:5,rsi:32.8,adx:24,macd:'neg',spr:0.3,struct:'',ses:'lon',usd:'bull',news:'none',mult:1.5,eq:10000,risk:1};
+let S={...DEF},J=[],tab='sig',last=null;
+try{const s=localStorage.getItem('eu_set');if(s)S={...DEF,...JSON.parse(s)};}catch(e){}
+try{const j=localStorage.getItem('eu_j');if(j)J=JSON.parse(j);}catch(e){}
+const saveS=()=>{try{localStorage.setItem('eu_set',JSON.stringify(S));}catch(e){}};
+const saveJ=()=>{try{localStorage.setItem('eu_j',JSON.stringify(J));}catch(e){}};
+const R={tp2:3,tp1:2,be:0,sl:-1};
+function streak(){let n=0;for(let i=J.length-1;i>=0;i--){const o=J[i].res;if(!o)continue;if(o==='sl')n++;else break;}return n;}
+
+function analyse(d){
+  const why=[];let score=0,gate=true;
+  const dir=d.htf==='bull'?'BUY':d.htf==='bear'?'SELL':null;
+  if(!dir){why.push('Higher-timeframe trend is a range, so there is no directional edge.');gate=false;}
+  const buy=dir==='BUY';
+  if(dir){
+    score+=2;
+    const emaOK=buy?d.ema==='above':d.ema==='below';
+    if(emaOK)score+=2;else{why.push('Price is not on the correct side of EMA50 and EMA200.');gate=false;}
+    const macdOK=buy?d.macd==='pos':d.macd==='neg';
+    const rsiOK=buy?(d.rsi>=50&&d.rsi<=72):(d.rsi<=50&&d.rsi>=28);
+    if(macdOK&&rsiOK)score+=2;else{why.push('Momentum does not confirm (MACD and RSI must agree).');gate=false;}
+    if(d.adx>=25)score+=2;else if(d.adx>=20)score+=1;else{why.push('ADX below 20: weak or choppy trend.');gate=false;}
+    const room=buy?d.res-d.px:d.px-d.sup,base=d.atr*d.mult;
+    if(room>=base*2)score+=2;else{why.push('Not enough room to the next '+(buy?'resistance':'support')+' for 1:2 ('+fmt(room/PIP)+' vs '+fmt(base*2/PIP)+' pips needed).');gate=false;}
+    if((buy&&d.usd==='bear')||(!buy&&d.usd==='bull'))score+=1;else if((buy&&d.usd==='bull')||(!buy&&d.usd==='bear'))score-=1;
+    if(['ov','lon','ny'].includes(d.ses))score+=1;else if(d.ses==='off')score-=1;
+  }
+  if(d.news==='soon'){why.push('High-impact news within 60 minutes.');gate=false;}
+  if(d.spr>d.atr*0.15){why.push('Spread is too wide relative to ATR.');gate=false;}
+  if(d.ses==='off'){why.push('Off-hours: thin liquidity.');gate=false;}
+  else if(d.ses==='asia')why.push('Asia session: lower liquidity, more false breakouts.');
+  if(streak()>=3){why.push('Risk halt: 3 consecutive losses logged. Stop for the session.');gate=false;}
+  if(!gate)return{signal:'NO TRADE',why,score};
+  let sd=d.atr*d.mult;
+  const st=parseFloat(d.struct);
+  if(!isNaN(st)){const x=buy?d.px-st:st-d.px;if(x>0)sd=Math.max(sd,x+d.atr*0.25);}
+  sd+=d.spr;
+  const sl=buy?d.px-sd:d.px+sd,tp1=buy?d.px+sd*2:d.px-sd*2,tp2=buy?d.px+sd*3:d.px-sd*3;
+  const riskUsd=d.eq*d.risk/100,lots=riskUsd/(sd*100000);
+  const grade=score>=11?'A+':score>=10?'A':score>=8?'B':'C';
+  if(buy?tp1>d.res:tp1<d.sup)why.push('TP1 sits beyond a key level: reduced-target setup.');
+  if(grade==='C')why.push('Minimal confluence.');
+  return{signal:dir,why,score,entry:d.px,sl,tp1,tp2,sd,riskUsd,lots,grade};
+}
+
+const F=(id,label,type,opts)=>{
+  const v=S[id];
+  if(opts)return `<div><label>${label}</label><select data-k="${id}">${opts.map(o=>`<option value="${o[0]}"${o[0]==v?' selected':''}>${o[1]}</option>`).join('')}</select></div>`;
+  return `<div><label>${label}</label><input data-k="${id}" type="number" step="any" inputmode="decimal" value="${v}"></div>`;
+};
+function vSig(){
+  const h=streak()>=3?'<div class="card warn">Risk halt: 3 consecutive losses in your journal. Signals are blocked until you log a non-loss or clear the journal.</div>':'';
+  return h+liveCard()+`<div class="card"><h2>Higher timeframe</h2><div class="row">
+  ${F('htf','Trend (H1/H4)',0,[['bull','Bullish'],['bear','Bearish'],['range','Range']])}
+  ${F('ema','Price vs EMA50/200',0,[['above','Above both'],['below','Below both'],['mixed','Mixed']])}</div>
+  <div class="row">${F('sup','Key support')}${F('res','Key resistance')}</div></div>
+  <div class="card"><h2>Execution (M15)</h2><div class="row">${F('px','Price')}${F('atr','ATR(14) in pips')}</div>
+  <div class="row">${F('rsi','RSI(14)')}${F('adx','ADX(14)')}</div>
+  <div class="row">${F('macd','MACD histogram',0,[['pos','Positive'],['neg','Negative'],['flat','Flat']])}${F('spr','Spread (pips)')}</div>
+  <div class="row">${F('struct','Structure level (optional)')}${F('mult','ATR stop multiple')}</div></div>
+  <div class="card"><h2>Macro and risk</h2><div class="row">
+  ${F('ses','Session',0,[['ov','London/NY overlap'],['lon','London'],['ny','New York'],['asia','Asia'],['off','Off-hours']])}
+  ${F('usd','USD / US-DE yield bias',0,[['bear','USD weaker (EUR up)'],['neutral','Neutral'],['bull','USD stronger (EUR down)']])}</div>
+  <div class="row">${F('news','News (NFP/CPI/ECB/FOMC)',0,[['none','None in 60 min'],['soon','Within 60 min']])}${F('eq','Equity (USD)')}</div>
+  <div class="row">${F('risk','Risk per trade (%)')}<div></div></div>
+  <button class="btn" id="go">Generate signal</button></div><div id="res"></div>`;
+}
+function vRes(o){
+  const c=o.signal==='BUY'?'BUY':o.signal==='SELL'?'SELL':'NO';
+  let h=`<div class="card"><h2>Signal</h2><div class="sig ${c}">${o.signal}${o.grade?`<span class="badge">${o.grade}</span>`:''}</div>`;
+  if(o.entry){
+    h+=`<div class="scroll"><table><tr><td>Entry</td><td>${fp(o.entry)}</td></tr><tr><td>Stop loss</td><td>${fp(o.sl)} (${(o.sd/PIP).toFixed(1)} pips)</td></tr><tr><td>TP1 (1:2)</td><td>${fp(o.tp1)}</td></tr><tr><td>TP2 (1:3)</td><td>${fp(o.tp2)}</td></tr><tr><td>Risk</td><td>$${fmt(o.riskUsd)}</td></tr><tr><td>Size</td><td>${o.lots.toFixed(2)} lots</td></tr><tr><td>Confluence</td><td>${o.score} / 12</td></tr></table></div>
+    <p class="small">Close half at TP1, move the stop to break-even, run the rest to TP2.</p>`;
+  }
+  if(o.why.length)h+=`<p><b>${o.entry?'Caution flags':'Why no trade'}</b></p><ul>${o.why.map(w=>`<li>${w}</li>`).join('')}</ul>`;
+  h+=`<p><b>Invalidation risks</b></p><ul><li>News spikes can gap through stops.</li><li>Spread widening at rollover inflates real risk.</li><li>False breakouts: wait for a candle close beyond the level.</li><li>An H1 structure break against the trade voids the setup.</li></ul>`;
+  if(o.entry)h+=`<button class="btn alt" id="log">Log this trade to journal</button>`;
+  return h+'</div>';
+}
+function vJour(){
+  if(!J.length)return '<div class="card"><h2>Journal</h2><p class="small">No trades yet. Generate a signal and tap “Log this trade”.</p></div>';
+  return '<div class="j">'+J.slice().reverse().map(t=>`<div class="card"><b class="${t.dir}">${t.dir}</b> ${t.grade} <span class="small">${new Date(t.ts).toLocaleString()}</span>
+  <div class="small">Entry ${fp(t.entry)} · SL ${fp(t.sl)} · TP1 ${fp(t.tp1)} · ${t.lots.toFixed(2)} lots</div>
+  <div class="jr" style="margin-top:8px">${[['tp2','TP2 +3R'],['tp1','TP1 +2R'],['be','BE 0R'],['sl','SL −1R']].map(b=>`<button data-id="${t.id}" data-r="${b[0]}" style="${t.res===b[0]?'border-color:var(--gold);color:var(--gold)':''}">${b[1]}</button>`).join('')}<button data-del="${t.id}">✕</button></div></div>`).join('')+'</div>';
+}
+function vStat(){
+  const done=J.filter(t=>t.res);
+  const rs=done.map(t=>R[t.res]);
+  const tot=rs.reduce((a,b)=>a+b,0),w=rs.filter(r=>r>0).length;
+  const wr=done.length?w/done.length*100:0,ex=done.length?tot/done.length:0;
+  let eq=0,peak=0,dd=0;const pts=[0];
+  rs.forEach(r=>{eq+=r;pts.push(eq);peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);});
+  const W=300,H=90,mx=Math.max(1,...pts),mn=Math.min(-1,...pts);
+  const path=pts.map((p,i)=>`${i?'L':'M'}${(i/(Math.max(1,pts.length-1))*W).toFixed(1)} ${(H-(p-mn)/(mx-mn)*H).toFixed(1)}`).join(' ');
+  return `<div class="card"><h2>Performance (R multiples)</h2><div class="stats">
+  <div class="stat"><span class="small">Closed trades</span><b>${done.length}</b></div>
+  <div class="stat"><span class="small">Win rate</span><b>${wr.toFixed(0)}%</b></div>
+  <div class="stat"><span class="small">Total R</span><b>${tot.toFixed(1)}</b></div>
+  <div class="stat"><span class="small">Expectancy / trade</span><b>${ex.toFixed(2)}R</b></div>
+  <div class="stat"><span class="small">Max drawdown</span><b>${dd.toFixed(1)}R</b></div>
+  <div class="stat"><span class="small">Loss streak</span><b>${streak()}</b></div></div></div>
+  <div class="card"><h2>Equity curve</h2><svg viewBox="0 0 ${W} ${H}" width="100%" style="overflow:visible"><path d="${path}" fill="none" stroke="var(--gold)" stroke-width="2"/></svg></div>
+  <div class="card"><button class="btn alt" id="clr" style="margin-top:0">Clear journal</button><p class="small">Data is stored only in this browser on this device.</p></div>`;
+}
+function render(){
+  $('view').innerHTML=tab==='sig'?vSig():tab==='jour'?vJour():vStat();
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  $('pill').textContent=tab==='sig'?'EUR/USD':tab==='jour'?J.length+' trades':'Stats';
+  const v=$('view');
+  v.querySelectorAll('[data-k]').forEach(e=>e.onchange=()=>{const k=e.dataset.k;S[k]=e.type==='number'?(e.value===''?'':parseFloat(e.value)):e.value;saveS();});
+  if($('go'))$('go').onclick=()=>{
+    const d={...S};['sup','res','px','atr','rsi','adx','spr','mult','eq','risk'].forEach(k=>{d[k]=parseFloat(d[k]);});
+    d.atr*=PIP;d.spr*=PIP;last=analyse(d);$('res').innerHTML=vRes(last);
+    if($('log'))$('log').onclick=()=>{J.push({id:Date.now(),ts:Date.now(),dir:last.signal,grade:last.grade,entry:last.entry,sl:last.sl,tp1:last.tp1,lots:last.lots,res:''});saveJ();$('log').textContent='Logged ✓';$('log').disabled=true;};
+    if(!window._auto)$('res').scrollIntoView({behavior:'smooth'});
+  };
+  v.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const t=J.find(x=>x.id==b.dataset.id);t.res=t.res===b.dataset.r?'':b.dataset.r;saveJ();render();});
+  v.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{J=J.filter(x=>x.id!=b.dataset.del);saveJ();render();});
+  if($('rf')){$('key').value=KEY;$('rf').onclick=()=>refresh();$('key').onchange=()=>{KEY=$('key').value.trim();try{localStorage.setItem(LK,KEY);}catch(e){}if(KEY)refresh();};$('int').onchange=()=>{INT=$('int').value;try{localStorage.setItem(LI,INT);}catch(e){}arm();};}
+  if($('clr'))$('clr').onclick=()=>{if($('clr').dataset.s){J=[];saveJ();render();}else{$('clr').dataset.s=1;$('clr').textContent='Tap again to confirm';}};
+}
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;render();}};
+/*LIVE-START*/
+const LK='eu_key',LI='eu_int';
+let KEY='',INT='5',LST='Add your free Twelve Data API key to enable live updates.',busy=false,lastT=0,timer=null;
+try{KEY=localStorage.getItem(LK)||'';INT=localStorage.getItem(LI)||'5';}catch(e){}
+const emaA=(a,p)=>{const k=2/(p+1);const o=[a[0]];for(let i=1;i<a.length;i++)o.push(a[i]*k+o[i-1]*(1-k));return o;};
+const rsiL=(c,p=14)=>{let g=0,l=0;for(let i=1;i<=p;i++){const d=c[i]-c[i-1];if(d>0)g+=d;else l-=d;}g/=p;l/=p;for(let i=p+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(p-1)+(d>0?d:0))/p;l=(l*(p-1)+(d<0?-d:0))/p;}return l===0?100:100-100/(1+g/l);};
+const trA=(h,l,c)=>h.map((x,i)=>i?Math.max(x-l[i],Math.abs(x-c[i-1]),Math.abs(l[i]-c[i-1])):x-l[i]);
+const atrL=(h,l,c,p=14)=>{const t=trA(h,l,c);let a=t.slice(1,p+1).reduce((x,y)=>x+y,0)/p;for(let i=p+1;i<t.length;i++)a=(a*(p-1)+t[i])/p;return a;};
+const adxL=(h,l,c,p=14)=>{const t=trA(h,l,c);let st=0,sp=0,sm=0;const dx=[];
+  for(let i=1;i<c.length;i++){const up=h[i]-h[i-1],dn=l[i-1]-l[i];const pd=up>dn&&up>0?up:0,md=dn>up&&dn>0?dn:0;
+    if(i<=p){st+=t[i];sp+=pd;sm+=md;}else{st=st-st/p+t[i];sp=sp-sp/p+pd;sm=sm-sm/p+md;}
+    if(i>=p){const a=100*sp/st,b=100*sm/st;dx.push(100*Math.abs(a-b)/((a+b)||1));}}
+  let adx=dx.slice(0,p).reduce((x,y)=>x+y,0)/p;for(let i=p;i<dx.length;i++)adx=(adx*(p-1)+dx[i])/p;return adx;};
+const macdH=c=>{const e12=emaA(c,12),e26=emaA(c,26);const m=e12.map((x,i)=>x-e26[i]);const s=emaA(m,9);return m[m.length-1]-s[s.length-1];};
+const swings=(h,l,k=3)=>{const H=[],L=[];for(let i=k;i<h.length-k;i++){let ph=true,pl=true;for(let j=1;j<=k;j++){if(h[i]<=h[i-j]||h[i]<=h[i+j])ph=false;if(l[i]>=l[i-j]||l[i]>=l[i+j])pl=false;}if(ph)H.push(h[i]);if(pl)L.push(l[i]);}return{H,L};};
+const sesNow=()=>{const d=new Date(),h=d.getUTCHours(),w=d.getUTCDay();if(w===6||(w===0&&h<22)||(w===5&&h>=21))return'off';if(h>=13&&h<17)return'ov';if(h>=7&&h<13)return'lon';if(h>=17&&h<21)return'ny';if(h<7)return'asia';return'off';};
+async function td(iv,n){const r=await fetch('https://api.twelvedata.com/time_series?symbol=EUR/USD&interval='+iv+'&outputsize='+n+'&order=asc&apikey='+encodeURIComponent(KEY));const j=await r.json();if(j.status==='error'||!j.values)throw new Error(j.message||'No data returned');const v=j.values;return{h:v.map(x=>+x.high),l:v.map(x=>+x.low),c:v.map(x=>+x.close)};}
+function calc(m,h){
+  const px=m.c[m.c.length-1];
+  const e50=emaA(h.c,50).pop(),e200=emaA(h.c,200).pop();
+  const above=px>e50&&px>e200,below=px<e50&&px<e200;
+  const htf=above&&e50>e200?'bull':below&&e50<e200?'bear':'range';
+  const sw=swings(h.h.slice(-150),h.l.slice(-150));
+  const lo=sw.L.filter(x=>x<px-0.0002),hi=sw.H.filter(x=>x>px+0.0002);
+  const sup=lo.length?Math.max(...lo):Math.min(...h.l.slice(-60));
+  const res=hi.length?Math.min(...hi):Math.max(...h.h.slice(-60));
+  const mh=macdH(m.c);
+  return{px:+px.toFixed(5),htf,ema:above?'above':below?'below':'mixed',sup:+sup.toFixed(5),res:+res.toFixed(5),
+    atr:+(atrL(m.h,m.l,m.c)/PIP).toFixed(1),rsi:+rsiL(m.c).toFixed(1),adx:+adxL(m.h,m.l,m.c).toFixed(1),
+    macd:mh>0.00002?'pos':mh<-0.00002?'neg':'flat'};
+}
+const liveCard=()=>`<div class="card"><h2>Live data</h2><div class="small" id="st">${LST}</div>
+<div class="row" style="margin-top:10px"><div><label>Twelve Data API key (stored on this device)</label><input id="key" type="password" autocomplete="off"></div>
+<div><label>Auto-refresh</label><select id="int">${[['0','Off'],['5','Every 5 min'],['15','Every 15 min']].map(o=>`<option value="${o[0]}"${o[0]===INT?' selected':''}>${o[1]}</option>`).join('')}</select></div></div>
+<button class="btn alt" id="rf" style="margin-top:0">Refresh now</button>
+<p class="small">Auto-filled: price, H4 trend, EMAs, support/resistance, ATR, RSI, ADX, MACD, session. Set manually: spread, news, USD bias, risk.</p></div>`;
+const paintSt=()=>{if($('st'))$('st').textContent=LST;};
+async function refresh(){
+  if(busy)return;
+  if(!KEY){LST='Add your free Twelve Data API key to enable live updates.';paintSt();return;}
+  busy=true;LST='Updating…';paintSt();
+  try{
+    const [m,h]=await Promise.all([td('15min',300),td('4h',260)]);
+    const o=calc(m,h);Object.assign(S,o,{ses:sesNow()});saveS();lastT=Date.now();
+    LST='Updated '+new Date().toLocaleTimeString()+' · EUR/USD '+o.px.toFixed(5)+' · H4 '+(o.htf==='bull'?'bullish':o.htf==='bear'?'bearish':'ranging');
+    const ae=document.activeElement;
+    if(tab==='sig'&&!(ae&&ae.dataset&&ae.dataset.k)){render();window._auto=true;if($('go'))$('go').click();window._auto=false;}
+    else paintSt();
+  }catch(err){LST='Update failed: '+err.message;paintSt();}
+  finally{busy=false;}
+}
+function arm(){clearInterval(timer);if(INT!=='0')timer=setInterval(()=>{if(!document.hidden)refresh();},(+INT)*60000);}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&KEY&&Date.now()-lastT>60000)refresh();});
+window.addEventListener('online',()=>{if(KEY)refresh();});
+/*LIVE-END*/
+render();arm();if(KEY)refresh();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
+</script>
+</body>
+</html>
